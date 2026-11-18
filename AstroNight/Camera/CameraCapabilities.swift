@@ -22,8 +22,11 @@ struct CameraCapabilities: Equatable {
     var exposureLock = false
     var focusLock = false
     var formatDescription = "-"
+    var activeDimensions: PhotoSize?
+    var photoSizes: [PhotoSize] = []
     var maxFrameRate: Double = 0
     var rawAvailable = false
+    var rawPixelFormat: OSType = 0
     var rawFormatCount = 0
     var heifAvailable = false
     var jpegAvailable = false
@@ -44,12 +47,20 @@ struct CameraCapabilities: Equatable {
         manualWhiteBalance = device.isLockingWhiteBalanceWithCustomDeviceGainsSupported
         exposureLock = device.isExposureModeSupported(.locked)
         focusLock = device.isFocusModeSupported(.locked)
+
         let dims = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
         formatDescription = "\(dims.width) x \(dims.height)"
+        activeDimensions = PhotoSize(width: Int(dims.width), height: Int(dims.height))
+        photoSizes = format.supportedMaxPhotoDimensions
+            .map { PhotoSize(width: Int($0.width), height: Int($0.height)) }
+            .sorted { $0.pixels < $1.pixels }
         maxFrameRate = format.videoSupportedFrameRateRanges.map { $0.maxFrameRate }.max() ?? 0
-        let raw = photoOutput.availableRawPhotoPixelFormatTypes
-        rawFormatCount = raw.count
-        rawAvailable = !raw.isEmpty
+
+        let rawTypes = photoOutput.availableRawPhotoPixelFormatTypes
+        rawFormatCount = rawTypes.count
+        rawPixelFormat = rawTypes.first(where: { AVCapturePhotoOutput.isBayerRAWPixelFormat($0) }) ?? 0
+        rawAvailable = rawPixelFormat != 0
+
         let codecs = photoOutput.availablePhotoCodecTypes
         heifAvailable = codecs.contains(.hevc)
         jpegAvailable = codecs.contains(.jpeg)
