@@ -51,9 +51,8 @@ final class CameraManager: ObservableObject {
     @Published var message: String?
 
     let session = AVCaptureSession()
-
-    private let sessionQueue = DispatchQueue(label: "com.dhaymine.astronight.camera")
-    private let photoOutput = AVCapturePhotoOutput()
+    let photoOutput = AVCapturePhotoOutput()
+    let sessionQueue = DispatchQueue(label: "com.dhaymine.astronight.camera")
 
     // Touched only on sessionQueue
     private var device: AVCaptureDevice?
@@ -138,6 +137,7 @@ final class CameraManager: ObservableObject {
             return
         }
         if session.canAddOutput(photoOutput) { session.addOutput(photoOutput) }
+        applyMaxPhotoDimensions(for: dev)
         session.commitConfiguration()
 
         device = dev
@@ -152,6 +152,14 @@ final class CameraManager: ObservableObject {
             $0.selectedLensID = id
             $0.capabilities = caps
         }
+    }
+
+    /// Only raises the limit when the lens offers more than one photo size.
+    private func applyMaxPhotoDimensions(for dev: AVCaptureDevice) {
+        let dims = dev.activeFormat.supportedMaxPhotoDimensions
+        guard dims.count > 1,
+              let largest = dims.max(by: { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }) else { return }
+        photoOutput.maxPhotoDimensions = largest
     }
 
     // MARK: - Lens selection
@@ -169,6 +177,7 @@ final class CameraManager: ObservableObject {
                     self.session.addInput(newInput)
                     self.input = newInput
                     self.device = newDevice
+                    self.applyMaxPhotoDimensions(for: newDevice)
                 } else if let old = self.input {
                     self.session.addInput(old)
                 }
