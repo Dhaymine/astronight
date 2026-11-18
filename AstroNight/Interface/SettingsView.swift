@@ -2,8 +2,9 @@ import SwiftUI
 
 struct SettingsView: View {
     @AppStorage("redNightMode") private var redNight = false
+    @EnvironmentObject private var store: CaptureStore
 
-    private let currentPhase = 2
+    private let currentPhase = 3
     private let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1"
     private let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
 
@@ -53,6 +54,16 @@ struct SettingsView: View {
             .card()
 
             VStack(alignment: .leading, spacing: 10) {
+                SectionLabel("STORAGE")
+                InfoRow("Captures", "\(store.records.count)")
+                InfoRow("Space used", SizeEstimator.text(Double(store.totalBytes)))
+                Text("Originals are kept inside AstroNight and also appear in the Files app under On My iPhone, AstroNight, Captures.")
+                    .font(.footnote)
+                    .foregroundColor(Theme.dim)
+            }
+            .card()
+
+            VStack(alignment: .leading, spacing: 10) {
                 SectionLabel("THIS DEVICE")
                 InfoRow("Model", DeviceInfo.friendlyModel)
                 InfoRow("iOS", DeviceInfo.systemVersion)
@@ -60,7 +71,7 @@ struct SettingsView: View {
                 InfoRow("Accelerometer", DeviceInfo.hasAccelerometer ? "Available" : "Not available")
                 InfoRow("Magnetometer", DeviceInfo.hasMagnetometer ? "Available" : "Not available")
                 InfoRow("Device motion", DeviceInfo.hasDeviceMotion ? "Available" : "Not available")
-                Text("Camera ranges and supported features are shown in Camera, then Controls, then Hardware.")
+                Text("Camera ranges and supported formats are shown in Camera, then Show controls, then Info.")
                     .font(.footnote)
                     .foregroundColor(Theme.dim)
             }
