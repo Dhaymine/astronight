@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @AppStorage("redNightMode") private var redNight = false
 
+    private let currentPhase = 2
     private let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1"
     private let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
 
@@ -18,6 +19,18 @@ struct SettingsView: View {
         (9, "Gallery and sessions"),
         (10, "Finalization")
     ]
+
+    private func status(for phase: Int) -> String {
+        if phase < currentPhase { return "Built" }
+        if phase == currentPhase { return "This build" }
+        return "Planned"
+    }
+
+    private func statusColor(for phase: Int) -> Color {
+        if phase < currentPhase { return Color(red: 0.35, green: 0.85, blue: 0.6) }
+        if phase == currentPhase { return Theme.violet }
+        return Theme.dim
+    }
 
     var body: some View {
         ScreenContainer(title: "Settings", subtitle: "Appearance, permissions and device") {
@@ -47,7 +60,7 @@ struct SettingsView: View {
                 InfoRow("Accelerometer", DeviceInfo.hasAccelerometer ? "Available" : "Not available")
                 InfoRow("Magnetometer", DeviceInfo.hasMagnetometer ? "Available" : "Not available")
                 InfoRow("Device motion", DeviceInfo.hasDeviceMotion ? "Available" : "Not available")
-                Text("Camera features such as RAW support, ISO and shutter ranges are detected in Phase 2.")
+                Text("Camera ranges and supported features are shown in Camera, then Controls, then Hardware.")
                     .font(.footnote)
                     .foregroundColor(Theme.dim)
             }
@@ -71,9 +84,9 @@ struct SettingsView: View {
                             .frame(width: 22, alignment: .leading)
                         Text(item.1).foregroundColor(.white)
                         Spacer()
-                        Text(item.0 == 1 ? "This build" : "Planned")
+                        Text(status(for: item.0))
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(item.0 == 1 ? Theme.violet : Theme.dim)
+                            .foregroundColor(statusColor(for: item.0))
                     }
                     .font(.subheadline)
                 }
