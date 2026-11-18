@@ -7,7 +7,7 @@ struct ContentView: View {
 
     var body: some View {
         TabView {
-            CameraHomeView()
+            CameraView()
                 .tabItem { Label("Camera", systemImage: "camera.fill") }
 
             PhaseView(
