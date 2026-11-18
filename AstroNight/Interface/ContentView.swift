@@ -6,30 +6,27 @@ struct ContentView: View {
     @StateObject private var captureStore = CaptureStore()
     @StateObject private var captureSettings = CaptureSettings()
     @StateObject private var nightSettings = NightSettings()
+    @StateObject private var astroSettings = AstroSettings()
+    @State private var tab = 0
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             CameraView()
                 .tabItem { Label("Camera", systemImage: "camera.fill") }
+                .tag(0)
 
-            PhaseView(
-                title: "Astro",
-                subtitle: "Astrophotography engine",
-                phase: 5,
-                phaseName: "Star detection, alignment and stacking",
-                features: [
-                    "Star detection and matching across frames",
-                    "Alignment with translation and rotation, with quality reporting",
-                    "Average and median stacking with outlier rejection",
-                    "Milky Way, Star Field, Deep Sky, Star Trails and Night Landscape modes",
-                    "Frame inspection and rejection before stacking"
-                ]
-            )
+            AstroView(buttonTitle: "Open camera in Astro mode") {
+                nightSettings.nightMode = false
+                astroSettings.isOn = true
+                tab = 0
+            }
             .tabItem { Label("Astro", systemImage: "sparkles") }
+            .tag(1)
 
             CapturesView()
                 .tabItem { Label("Gallery", systemImage: "photo.on.rectangle") }
+                .tag(2)
 
             PhaseView(
                 title: "Sessions",
@@ -43,14 +40,17 @@ struct ContentView: View {
                 ]
             )
             .tabItem { Label("Sessions", systemImage: "tray.full") }
+            .tag(3)
 
             SettingsView()
                 .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tag(4)
         }
         .environmentObject(permissions)
         .environmentObject(captureStore)
         .environmentObject(captureSettings)
         .environmentObject(nightSettings)
+        .environmentObject(astroSettings)
         .tint(Theme.blue)
         .colorMultiply(redNight ? Color(red: 1.0, green: 0.12, blue: 0.08) : Color.white)
         .onChange(of: scenePhase) { phase in
