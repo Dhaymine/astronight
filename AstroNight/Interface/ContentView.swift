@@ -5,6 +5,7 @@ struct ContentView: View {
     @StateObject private var permissions = PermissionManager()
     @StateObject private var captureStore = CaptureStore()
     @StateObject private var captureSettings = CaptureSettings()
+    @StateObject private var nightSettings = NightSettings()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -49,6 +50,7 @@ struct ContentView: View {
         .environmentObject(permissions)
         .environmentObject(captureStore)
         .environmentObject(captureSettings)
+        .environmentObject(nightSettings)
         .tint(Theme.blue)
         .colorMultiply(redNight ? Color(red: 1.0, green: 0.12, blue: 0.08) : Color.white)
         .onChange(of: scenePhase) { phase in
