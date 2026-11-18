@@ -28,27 +28,63 @@ struct NightOptionsView: View {
                             .foregroundColor(Theme.dim)
                     }
 
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Stability")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(Theme.dim)
+                        Picker("Stability", selection: $nightSettings.tripod) {
+                            Text("Handheld").tag(false)
+                            Text("Tripod").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        Text("Handheld limits each frame to about 1/15 s. On a tripod each frame can be up to 1 s (or the longest shutter this lens allows), which gives the cleanest and brightest result.")
+                            .font(.footnote)
+                            .foregroundColor(Theme.dim)
+                    }
+
+                    Toggle("Night exposure (auto mode)", isOn: $nightSettings.autoExposure)
+                        .tint(Theme.blue)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(.white)
+                    Text("In auto exposure, uses a longer shutter and a lower ISO for the same brightness. If you use Manual exposure, your own ISO and shutter are used instead.")
+                        .font(.footnote)
+                        .foregroundColor(Theme.dim)
+
                     ControlSlider(
-                        title: "Shadow lift",
+                        title: "Brightness (automatic)",
+                        valueText: "\(Int((nightSettings.brightness * 100).rounded()))%",
+                        value: $nightSettings.brightness,
+                        range: 0...1
+                    )
+                    ControlSlider(
+                        title: "Shadow detail",
                         valueText: "\(Int((nightSettings.shadowLift * 100).rounded()))%",
                         value: $nightSettings.shadowLift,
                         range: 0...1
                     )
+                    ControlSlider(
+                        title: "Noise reduction",
+                        valueText: "\(Int((nightSettings.noiseReduction * 100).rounded()))%",
+                        value: $nightSettings.noiseReduction,
+                        range: 0...1
+                    )
+                    ControlSlider(
+                        title: "Sharpness",
+                        valueText: "\(Int((nightSettings.sharpness * 100).rounded()))%",
+                        value: $nightSettings.sharpness,
+                        range: 0...1
+                    )
 
-                    Toggle("Extra noise reduction", isOn: $nightSettings.denoise)
-                        .tint(Theme.blue)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.white)
-                    Text("Applies a light denoise after stacking. It can soften faint stars, so it is off by default.")
+                    Text("Blurry frames are skipped and the sharpest frame is the reference. Moving subjects are taken from one frame to avoid ghosting. The result keeps the sensor's full photo size: stacking reduces noise, it does not add pixels. Night mode saves a processed JPEG and does not use RAW. Hold the phone steady or rest it on something.")
                         .font(.footnote)
                         .foregroundColor(Theme.dim)
 
-                    Text("Hold the phone steady or rest it on something. Frames are aligned by shifting only (no rotation yet) and averaged. Moving subjects will blur or ghost. Night mode always saves a processed JPEG and does not use RAW. The shutter and ISO you set in the controls are used for every frame.")
-                        .font(.footnote)
-                        .foregroundColor(Theme.dim)
-
-                    Button("Done") { dismiss() }
-                        .buttonStyle(AccentButtonStyle())
+                    HStack(spacing: 10) {
+                        Button("Reset to recommended") { nightSettings.resetToRecommended() }
+                            .buttonStyle(AccentButtonStyle())
+                        Button("Done") { dismiss() }
+                            .buttonStyle(AccentButtonStyle())
+                    }
                 }
                 .padding(20)
             }
