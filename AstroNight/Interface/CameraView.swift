@@ -158,7 +158,8 @@ struct CameraView: View {
     }
 
     private var isReadyToCapture: Bool {
-        camera.status == .running && camera.capabilities != nil && !capture.isCapturing && !night.isRunning
+        camera.status == .running && camera.capabilities != nil
+            && !capture.isCapturing && !night.isRunning && camera.switchingLensID == nil
     }
 
     private var bottomArea: some View {
@@ -167,19 +168,12 @@ struct CameraView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(camera.lenses) { lens in
-                            Button(lens.name) { camera.selectLens(lens.id) }
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(camera.selectedLensID == lens.id ? .white : Theme.dim)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 7)
-                                .background(
-                                    Capsule().fill(camera.selectedLensID == lens.id ? Theme.blue.opacity(0.85) : Theme.navy.opacity(0.9))
-                                )
+                            lensButton(lens)
                         }
                     }
                     .padding(.horizontal, 12)
                 }
-                .disabled(night.isRunning || capture.isCapturing)
+                .disabled(night.isRunning || capture.isCapturing || camera.switchingLensID != nil)
             }
 
             if showControls {
@@ -202,6 +196,34 @@ struct CameraView: View {
         .padding(.bottom, 8)
     }
 
+    /// The whole capsule is tappable, not just the text.
+    private func lensButton(_ lens: LensInfo) -> some View {
+        let selected = camera.selectedLensID == lens.id
+        let switching = camera.switchingLensID == lens.id
+        return Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            camera.selectLens(lens.id)
+        } label: {
+            HStack(spacing: 6) {
+                if switching {
+                    ProgressView()
+                        .scaleEffect(0.7)
+                        .tint(.white)
+                }
+                Text(lens.name)
+            }
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundColor(selected ? .white : Theme.dim)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
+            .background(
+                Capsule().fill(selected ? Theme.blue.opacity(0.85) : Theme.navy.opacity(0.9))
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
     // MARK: Mode row (Photo / Night)
 
     private var modeRow: some View {
@@ -212,25 +234,32 @@ struct CameraView: View {
                 Button {
                     showNightOptions = true
                 } label: {
-                    Label("\(nightSettings.frameCount) frames", systemImage: "slider.horizontal.3")
+                    Label("\(nightSettings.frameCount) · \(nightSettings.tripod ? "Tripod" : "Handheld")",
+                          systemImage: "slider.horizontal.3")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(.white)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
                         .background(Capsule().fill(Theme.navy.opacity(0.9)))
+                        .contentShape(Capsule())
                 }
+                .buttonStyle(.plain)
             }
         }
         .disabled(night.isRunning)
     }
 
     private func modeButton(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .font(.system(size: 13, weight: .bold))
-            .foregroundColor(selected ? .white : Theme.dim)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
-            .background(Capsule().fill(selected ? Theme.violet.opacity(0.85) : Theme.navy.opacity(0.9)))
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(selected ? .white : Theme.dim)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(selected ? Theme.violet.opacity(0.85) : Theme.navy.opacity(0.9)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: Capture row
