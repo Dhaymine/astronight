@@ -18,6 +18,8 @@ targets:
         UIRequiresFullScreen: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         NSCameraUsageDescription: "AstroNight uses the camera for the live preview and to take night and astrophotography shots. Photos are processed on your device and never uploaded."
         NSPhotoLibraryAddUsageDescription: "AstroNight saves your finished photos to your photo library."
         NSPhotoLibraryUsageDescription: "AstroNight reads photos from your library only when you choose to import them for editing."
@@ -28,6 +30,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.dhaymine.astronight
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: "0.1"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.3"
+        CURRENT_PROJECT_VERSION: "3"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
