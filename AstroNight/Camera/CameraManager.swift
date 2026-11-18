@@ -154,12 +154,33 @@ final class CameraManager: ObservableObject {
         }
     }
 
-    /// Only raises the limit when the lens offers more than one photo size.
+    /// Always matches the output limit to the largest size the current lens supports.
     private func applyMaxPhotoDimensions(for dev: AVCaptureDevice) {
         let dims = dev.activeFormat.supportedMaxPhotoDimensions
-        guard dims.count > 1,
-              let largest = dims.max(by: { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }) else { return }
+        guard let largest = dims.max(by: { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }) else { return }
         photoOutput.maxPhotoDimensions = largest
+    }
+
+    /// Fits saved settings inside what the given lens really supports.
+    /// Out-of-range ISO or shutter values make iOS throw an exception that Swift cannot catch.
+    private static func clamped(_ c: CameraConfiguration, to caps: CameraCapabilities) -> CameraConfiguration {
+        var r = c
+        if caps.minISO > 0, caps.maxISO >= caps.minISO {
+            r.iso = min(max(r.iso, caps.minISO), caps.maxISO)
+        }
+        if caps.minShutter > 0, caps.maxShutter >= caps.minShutter {
+            r.shutterSeconds = min(max(r.shutterSeconds, caps.minShutter), caps.maxShutter)
+        }
+        if caps.maxBias >= caps.minBias {
+            r.exposureBias = min(max(r.exposureBias, caps.minBias), caps.maxBias)
+        }
+        r.lensPosition = min(max(r.lensPosition, 0), 1)
+        if !caps.manualExposure && r.exposureMode == .manual { r.exposureMode = .auto }
+        if !caps.manualFocus && r.focusMode == .manual { r.focusMode = .auto }
+        if !caps.manualWhiteBalance && r.whiteBalanceMode == .manual { r.whiteBalanceMode = .auto }
+        if !caps.exposureLock { r.exposureLocked = false }
+        if !caps.focusLock { r.focusLocked = false }
+        return r
     }
 
     // MARK: - Lens selection
@@ -169,31 +190,56 @@ final class CameraManager: ObservableObject {
             guard let self = self, self.configured,
                   id != self.device?.uniqueID,
                   let newDevice = AVCaptureDevice(uniqueID: id) else { return }
+            let name = CameraCapabilities.lensName(for: newDevice.deviceType)
+            let oldInput = self.input
+
             do {
                 let newInput = try AVCaptureDeviceInput(device: newDevice)
                 self.session.beginConfiguration()
-                if let old = self.input { self.session.removeInput(old) }
+                if let old = oldInput { self.session.removeInput(old) }
+
                 if self.session.canAddInput(newInput) {
                     self.session.addInput(newInput)
+                    self.session.sessionPreset = .photo
                     self.input = newInput
                     self.device = newDevice
                     self.applyMaxPhotoDimensions(for: newDevice)
-                } else if let old = self.input {
-                    self.session.addInput(old)
-                }
-                self.session.commitConfiguration()
-
-                guard let active = self.device else { return }
-                try? ExposureController.apply(self.appliedConfig, to: active)
-                let caps = CameraCapabilities(device: active, photoOutput: self.photoOutput)
-                let activeID = active.uniqueID
-                self.post {
-                    $0.capabilities = caps
-                    $0.selectedLensID = activeID
+                    self.session.commitConfiguration()
+                } else {
+                    if let old = oldInput, self.session.canAddInput(old) { self.session.addInput(old) }
+                    self.session.commitConfiguration()
+                    self.post { $0.message = "The \(name) lens cannot be used right now." }
+                    return
                 }
             } catch {
                 let text = error.localizedDescription
-                self.post { $0.message = "Could not switch lens: \(text)" }
+                self.post { $0.message = "Could not switch to the \(name) lens: \(text)" }
+                return
+            }
+
+            guard let active = self.device else { return }
+            let caps = CameraCapabilities(device: active, photoOutput: self.photoOutput)
+            let safe = CameraManager.clamped(self.appliedConfig, to: caps)
+            let changed = safe != self.appliedConfig
+            self.appliedConfig = safe
+
+            var applyError: String?
+            do {
+                try ExposureController.apply(safe, to: active)
+            } catch {
+                applyError = error.localizedDescription
+            }
+
+            let activeID = active.uniqueID
+            self.post {
+                $0.config = safe
+                $0.capabilities = caps
+                $0.selectedLensID = activeID
+                if let text = applyError {
+                    $0.message = "The \(name) lens opened, but its settings could not be applied: \(text)"
+                } else if changed {
+                    $0.message = "Some settings were adjusted to fit the \(name) lens."
+                }
             }
         }
     }
