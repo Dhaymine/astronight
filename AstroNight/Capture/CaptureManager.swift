@@ -86,26 +86,30 @@ final class CaptureManager: ObservableObject {
         let output = camera.photoOutput
         let rawType = caps.rawPixelFormat
 
+        // The quality value must live inside AVVideoCompressionPropertiesKey.
+        // Putting AVVideoQualityKey directly in the format dictionary is rejected by iOS.
+        func processedFormat(_ codec: AVVideoCodecType) -> [String: Any] {
+            return [
+                AVVideoCodecKey: codec,
+                AVVideoCompressionPropertiesKey: [AVVideoQualityKey: quality]
+            ]
+        }
+
         let photoSettings: AVCapturePhotoSettings
         switch format {
         case .jpeg:
-            photoSettings = AVCapturePhotoSettings(format: [
-                AVVideoCodecKey: AVVideoCodecType.jpeg,
-                AVVideoQualityKey: quality
-            ])
+            photoSettings = AVCapturePhotoSettings(format: processedFormat(.jpeg))
         case .heif:
-            photoSettings = AVCapturePhotoSettings(format: [
-                AVVideoCodecKey: AVVideoCodecType.hevc,
-                AVVideoQualityKey: quality
-            ])
+            photoSettings = AVCapturePhotoSettings(format: processedFormat(.hevc))
         case .raw:
             photoSettings = AVCapturePhotoSettings(rawPixelFormatType: rawType)
         case .rawJpeg:
-            photoSettings = AVCapturePhotoSettings(rawPixelFormatType: rawType, processedFormat: [
-                AVVideoCodecKey: AVVideoCodecType.jpeg,
-                AVVideoQualityKey: quality
-            ])
+            photoSettings = AVCapturePhotoSettings(
+                rawPixelFormatType: rawType,
+                processedFormat: processedFormat(.jpeg)
+            )
         }
+
         // Keep processing light. Phase 4 adds multi-frame quality modes.
         photoSettings.photoQualityPrioritization = .speed
 
