@@ -3,6 +3,8 @@ import SwiftUI
 struct ContentView: View {
     @AppStorage("redNightMode") private var redNight = false
     @StateObject private var permissions = PermissionManager()
+    @StateObject private var captureStore = CaptureStore()
+    @StateObject private var captureSettings = CaptureSettings()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -25,18 +27,8 @@ struct ContentView: View {
             )
             .tabItem { Label("Astro", systemImage: "sparkles") }
 
-            PhaseView(
-                title: "Gallery",
-                subtitle: "Your captured and processed images",
-                phase: 9,
-                phaseName: "Gallery and editing entry point",
-                features: [
-                    "Library of captured images and stacked results",
-                    "Individual non-destructive editor (Phases 6 and 7)",
-                    "Export to JPEG, HEIF, TIFF and PNG, and DNG when a RAW original exists"
-                ]
-            )
-            .tabItem { Label("Gallery", systemImage: "photo.on.rectangle") }
+            CapturesView()
+                .tabItem { Label("Gallery", systemImage: "photo.on.rectangle") }
 
             PhaseView(
                 title: "Sessions",
@@ -55,6 +47,8 @@ struct ContentView: View {
                 .tabItem { Label("Settings", systemImage: "gearshape") }
         }
         .environmentObject(permissions)
+        .environmentObject(captureStore)
+        .environmentObject(captureSettings)
         .tint(Theme.blue)
         .colorMultiply(redNight ? Color(red: 1.0, green: 0.12, blue: 0.08) : Color.white)
         .onChange(of: scenePhase) { phase in
