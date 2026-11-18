@@ -41,11 +41,19 @@ struct LiveReadout: Equatable {
     }
 }
 
+private struct LensSwitchOutcome {
+    var capabilities: CameraCapabilities?
+    var config: CameraConfiguration?
+    var lensID: String?
+    var message: String?
+}
+
 final class CameraManager: ObservableObject {
     @Published private(set) var status: CameraStatus = .idle
     @Published private(set) var capabilities: CameraCapabilities?
     @Published private(set) var lenses: [LensInfo] = []
     @Published private(set) var selectedLensID: String?
+    @Published private(set) var switchingLensID: String?
     @Published private(set) var live = LiveReadout()
     @Published private(set) var config = CameraConfiguration()
     @Published var message: String?
@@ -183,65 +191,89 @@ final class CameraManager: ObservableObject {
         return r
     }
 
-    // MARK: - Lens selection
+    // MARK: - Lens selection (call on the main thread)
 
     func selectLens(_ id: String) {
+        guard switchingLensID == nil, id != selectedLensID else { return }
+        switchingLensID = id
+
         sessionQueue.async { [weak self] in
-            guard let self = self, self.configured,
-                  id != self.device?.uniqueID,
-                  let newDevice = AVCaptureDevice(uniqueID: id) else { return }
-            let name = CameraCapabilities.lensName(for: newDevice.deviceType)
-            let oldInput = self.input
-
-            do {
-                let newInput = try AVCaptureDeviceInput(device: newDevice)
-                self.session.beginConfiguration()
-                if let old = oldInput { self.session.removeInput(old) }
-
-                if self.session.canAddInput(newInput) {
-                    self.session.addInput(newInput)
-                    self.session.sessionPreset = .photo
-                    self.input = newInput
-                    self.device = newDevice
-                    self.applyMaxPhotoDimensions(for: newDevice)
-                    self.session.commitConfiguration()
-                } else {
-                    if let old = oldInput, self.session.canAddInput(old) { self.session.addInput(old) }
-                    self.session.commitConfiguration()
-                    self.post { $0.message = "The \(name) lens cannot be used right now." }
-                    return
-                }
-            } catch {
-                let text = error.localizedDescription
-                self.post { $0.message = "Could not switch to the \(name) lens: \(text)" }
-                return
-            }
-
-            guard let active = self.device else { return }
-            let caps = CameraCapabilities(device: active, photoOutput: self.photoOutput)
-            let safe = CameraManager.clamped(self.appliedConfig, to: caps)
-            let changed = safe != self.appliedConfig
-            self.appliedConfig = safe
-
-            var applyError: String?
-            do {
-                try ExposureController.apply(safe, to: active)
-            } catch {
-                applyError = error.localizedDescription
-            }
-
-            let activeID = active.uniqueID
-            self.post {
-                $0.config = safe
-                $0.capabilities = caps
-                $0.selectedLensID = activeID
-                if let text = applyError {
-                    $0.message = "The \(name) lens opened, but its settings could not be applied: \(text)"
-                } else if changed {
-                    $0.message = "Some settings were adjusted to fit the \(name) lens."
-                }
+            guard let self = self else { return }
+            let outcome = self.performLensSwitch(id)
+            self.post { manager in
+                manager.switchingLensID = nil
+                if let caps = outcome.capabilities { manager.capabilities = caps }
+                if let cfg = outcome.config { manager.config = cfg }
+                if let lensID = outcome.lensID { manager.selectedLensID = lensID }
+                if let text = outcome.message { manager.message = text }
             }
         }
+
+        // Safety net: never leave the lens buttons disabled forever.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+            guard let self = self, self.switchingLensID == id else { return }
+            self.switchingLensID = nil
+            self.message = "Switching lenses is taking too long. Try again."
+        }
+    }
+
+    /// Runs on sessionQueue. Every failure path returns a message instead of failing silently.
+    private func performLensSwitch(_ id: String) -> LensSwitchOutcome {
+        var out = LensSwitchOutcome()
+        guard configured else {
+            out.message = "The camera is not ready yet."
+            return out
+        }
+        if id == device?.uniqueID { return out }
+        guard let newDevice = AVCaptureDevice(uniqueID: id) else {
+            out.message = "That lens could not be found."
+            return out
+        }
+        let name = CameraCapabilities.lensName(for: newDevice.deviceType)
+        let oldInput = input
+
+        let newInput: AVCaptureDeviceInput
+        do {
+            newInput = try AVCaptureDeviceInput(device: newDevice)
+        } catch {
+            out.message = "Could not open the \(name) lens: \(error.localizedDescription)"
+            return out
+        }
+
+        session.beginConfiguration()
+        if let old = oldInput { session.removeInput(old) }
+        guard session.canAddInput(newInput) else {
+            if let old = oldInput, session.canAddInput(old) { session.addInput(old) }
+            session.commitConfiguration()
+            out.message = "The \(name) lens cannot be used with the current camera session."
+            return out
+        }
+        session.addInput(newInput)
+        if session.canSetSessionPreset(.photo) { session.sessionPreset = .photo }
+        input = newInput
+        device = newDevice
+        applyMaxPhotoDimensions(for: newDevice)
+        session.commitConfiguration()
+
+        let caps = CameraCapabilities(device: newDevice, photoOutput: photoOutput)
+        let safe = CameraManager.clamped(appliedConfig, to: caps)
+        let changed = safe != appliedConfig
+        appliedConfig = safe
+        lastLive = LiveReadout()
+
+        do {
+            try ExposureController.apply(safe, to: newDevice)
+        } catch {
+            out.message = "The \(name) lens opened, but its settings could not be applied: \(error.localizedDescription)"
+        }
+
+        out.capabilities = caps
+        out.config = safe
+        out.lensID = newDevice.uniqueID
+        if out.message == nil && changed {
+            out.message = "Some settings were adjusted to fit the \(name) lens."
+        }
+        return out
     }
 
     // MARK: - Settings (call on the main thread)
