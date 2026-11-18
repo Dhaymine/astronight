@@ -5,13 +5,16 @@ struct CameraView: View {
     @StateObject private var stability = StabilityMonitor()
     @StateObject private var capture = CaptureManager()
     @StateObject private var night = NightCaptureManager()
+    @StateObject private var astroCapture = AstroCaptureManager()
     @EnvironmentObject private var permissions: PermissionManager
     @EnvironmentObject private var settings: CaptureSettings
     @EnvironmentObject private var nightSettings: NightSettings
+    @EnvironmentObject private var astro: AstroSettings
     @EnvironmentObject private var store: CaptureStore
     @Environment(\.scenePhase) private var scenePhase
     @State private var showControls = false
     @State private var showNightOptions = false
+    @State private var showAstroOptions = false
 
     var body: some View {
         ZStack {
@@ -50,6 +53,14 @@ struct CameraView: View {
                 .environmentObject(nightSettings)
                 .presentationDetents([.medium, .large])
         }
+        .sheet(isPresented: $showAstroOptions) {
+            ZStack {
+                Theme.black.ignoresSafeArea()
+                AstroView(buttonTitle: "Done") { showAstroOptions = false }
+            }
+            .environmentObject(astro)
+            .presentationDetents([.large])
+        }
     }
 
     private func startAll() {
@@ -60,6 +71,7 @@ struct CameraView: View {
 
     private func stopAll() {
         night.cancel()
+        astroCapture.cancel()
         camera.stop()
         stability.stop()
     }
@@ -114,6 +126,9 @@ struct CameraView: View {
                 if let text = night.message {
                     banner(text, dismiss: { night.message = nil })
                 }
+                if let text = astroCapture.message {
+                    banner(text, dismiss: { astroCapture.message = nil })
+                }
                 Spacer()
                 bottomArea
             }
@@ -157,9 +172,13 @@ struct CameraView: View {
         return "\(exposure) · \(focus)"
     }
 
+    private var busy: Bool {
+        night.isRunning || astroCapture.isRunning
+    }
+
     private var isReadyToCapture: Bool {
         camera.status == .running && camera.capabilities != nil
-            && !capture.isCapturing && !night.isRunning && camera.switchingLensID == nil
+            && !capture.isCapturing && !busy && camera.switchingLensID == nil
     }
 
     private var bottomArea: some View {
@@ -173,7 +192,7 @@ struct CameraView: View {
                     }
                     .padding(.horizontal, 12)
                 }
-                .disabled(night.isRunning || capture.isCapturing || camera.switchingLensID != nil)
+                .disabled(busy || capture.isCapturing || camera.switchingLensID != nil)
             }
 
             if showControls {
@@ -181,6 +200,10 @@ struct CameraView: View {
             }
 
             modeRow
+
+            if astro.isOn {
+                astroRow
+            }
 
             captureRow
 
@@ -224,12 +247,22 @@ struct CameraView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: Mode row (Photo / Night)
+    // MARK: Mode rows (Photo / Night / Astro)
 
     private var modeRow: some View {
         HStack(spacing: 8) {
-            modeButton("Photo", selected: !nightSettings.nightMode) { nightSettings.nightMode = false }
-            modeButton("Night", selected: nightSettings.nightMode) { nightSettings.nightMode = true }
+            modeButton("Photo", selected: !nightSettings.nightMode && !astro.isOn) {
+                nightSettings.nightMode = false
+                astro.isOn = false
+            }
+            modeButton("Night", selected: nightSettings.nightMode) {
+                nightSettings.nightMode = true
+                astro.isOn = false
+            }
+            modeButton("Astro", selected: astro.isOn) {
+                nightSettings.nightMode = false
+                astro.isOn = true
+            }
             if nightSettings.nightMode {
                 Button {
                     showNightOptions = true
@@ -246,7 +279,40 @@ struct CameraView: View {
                 .buttonStyle(.plain)
             }
         }
-        .disabled(night.isRunning)
+        .disabled(busy)
+    }
+
+    private var astroRow: some View {
+        HStack(spacing: 8) {
+            Button {
+                showAstroOptions = true
+            } label: {
+                Label("\(astro.mode.title) · \(astro.frameCount)", systemImage: "slider.horizontal.3")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Theme.navy.opacity(0.9)))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                astroCapture.testShot(camera: camera, astro: astro)
+            } label: {
+                Label("Star check", systemImage: "star.leadinghalf.filled")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Theme.navy.opacity(0.9)))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(!isReadyToCapture)
+            .opacity(isReadyToCapture ? 1 : 0.4)
+        }
+        .disabled(busy)
     }
 
     private func modeButton(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -264,6 +330,20 @@ struct CameraView: View {
 
     // MARK: Capture row
 
+    private var formatTitle: String {
+        if astro.isOn { return "ASTRO" }
+        return nightSettings.nightMode ? "NIGHT" : settings.format.title
+    }
+
+    private var formatCaption: String {
+        if astro.isOn { return "x\(astro.frameCount) FRAMES" }
+        return nightSettings.nightMode ? "x\(nightSettings.frameCount) FRAMES" : "FORMAT"
+    }
+
+    private var activeProgress: Double {
+        astroCapture.isRunning ? astroCapture.progress : night.progress
+    }
+
     private var captureRow: some View {
         VStack(spacing: 4) {
             HStack {
@@ -273,10 +353,10 @@ struct CameraView: View {
                 captureButton
                 Spacer()
                 VStack(spacing: 2) {
-                    Text(nightSettings.nightMode ? "NIGHT" : settings.format.title)
+                    Text(formatTitle)
                         .font(.system(size: 12, weight: .bold))
                         .foregroundColor(.white)
-                    Text(nightSettings.nightMode ? "x\(nightSettings.frameCount) FRAMES" : "FORMAT")
+                    Text(formatCaption)
                         .font(.system(size: 9, weight: .semibold))
                         .tracking(1.5)
                         .foregroundColor(Theme.dim)
@@ -285,13 +365,13 @@ struct CameraView: View {
             }
             .padding(.horizontal, 24)
 
-            if night.isRunning {
-                ProgressView(value: night.progress)
+            if busy {
+                ProgressView(value: activeProgress)
                     .tint(Theme.blue)
                     .padding(.horizontal, 60)
             }
 
-            if let text = night.statusText ?? capture.statusText {
+            if let text = astroCapture.statusText ?? night.statusText ?? capture.statusText {
                 Text(text)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(Theme.blue)
@@ -301,33 +381,36 @@ struct CameraView: View {
 
     private var captureButton: some View {
         Button {
-            if night.isRunning {
+            if busy {
                 night.cancel()
+                astroCapture.cancel()
             } else {
                 takePhoto()
             }
         } label: {
             ZStack {
                 Circle().stroke(Color.white, lineWidth: 4).frame(width: 72, height: 72)
-                if night.isRunning {
+                if busy {
                     RoundedRectangle(cornerRadius: 6).fill(Color.red).frame(width: 28, height: 28)
                 } else if capture.isCapturing {
                     ProgressView().tint(.white)
                 } else {
                     Circle()
-                        .fill(nightSettings.nightMode ? Theme.violet : Color.white)
+                        .fill(astro.isOn ? Theme.blue : (nightSettings.nightMode ? Theme.violet : Color.white))
                         .frame(width: 58, height: 58)
                 }
             }
         }
-        .disabled(!night.isRunning && !isReadyToCapture)
-        .opacity((night.isRunning || isReadyToCapture) ? 1 : 0.4)
-        .accessibilityLabel(night.isRunning ? "Cancel night capture" : "Take photo")
+        .disabled(!busy && !isReadyToCapture)
+        .opacity((busy || isReadyToCapture) ? 1 : 0.4)
+        .accessibilityLabel(busy ? "Cancel capture" : "Take photo")
     }
 
     private func takePhoto() {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        if nightSettings.nightMode {
+        if astro.isOn {
+            astroCapture.start(camera: camera, astro: astro, settings: settings, store: store)
+        } else if nightSettings.nightMode {
             night.start(camera: camera, night: nightSettings, settings: settings, store: store)
         } else {
             capture.capture(camera: camera, settings: settings, store: store)
