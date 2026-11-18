@@ -1,0 +1,33 @@
+name: AstroNight
+options:
+  bundleIdPrefix: com.dhaymine
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  AstroNight:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources: [AstroNight]
+    info:
+      path: AstroNight/Info.plist
+      properties:
+        CFBundleDisplayName: AstroNight
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: "AstroNight uses the camera for the live preview and to take night and astrophotography shots. Photos are processed on your device and never uploaded."
+        NSPhotoLibraryAddUsageDescription: "AstroNight saves your finished photos to your photo library."
+        NSPhotoLibraryUsageDescription: "AstroNight reads photos from your library only when you choose to import them for editing."
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dhaymine.astronight
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
