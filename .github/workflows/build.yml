@@ -1,0 +1,88 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Draw app icon (night sky)
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install pillow
+          cat > make_icon.py <<'PY'
+          import json, os, random
+          from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
+          W = 1024
+          random.seed(7)
+          base = ImageOps.colorize(Image.linear_gradient("L").resize((W, W)), black=(3, 5, 18), white=(34, 24, 78))
+          band = Image.new("RGB", (W, W), (0, 0, 0))
+          bd = ImageDraw.Draw(band)
+          for _ in range(2600):
+              t = random.random()
+              x = t * W * 1.3 - 0.15 * W + random.gauss(0, 70)
+              y = W * 1.05 - t * W * 1.1 + random.gauss(0, 70)
+              r = random.uniform(2, 10)
+              c = random.randint(40, 120)
+              bd.ellipse((x - r, y - r, x + r, y + r), fill=(c, int(c * 0.82), min(255, int(c * 1.45))))
+          band = band.filter(ImageFilter.GaussianBlur(42))
+          img = ImageChops.add(base, band)
+          d = ImageDraw.Draw(img)
+          for _ in range(520):
+              x, y = random.randint(0, W), random.randint(0, W)
+              r = random.choice([1, 1, 1, 2, 2, 3])
+              b = random.randint(150, 255)
+              d.ellipse((x - r, y - r, x + r, y + r), fill=(b, b, min(255, b + 15)))
+          glow = Image.new("RGB", (W, W), (0, 0, 0))
+          gd = ImageDraw.Draw(glow)
+          for (x, y, s) in [(690, 250, 34), (300, 640, 26), (800, 700, 20)]:
+              gd.ellipse((x - s, y - s, x + s, y + s), fill=(120, 150, 255))
+              gd.line((x - s * 4, y, x + s * 4, y), fill=(180, 200, 255), width=3)
+              gd.line((x, y - s * 4, x, y + s * 4), fill=(180, 200, 255), width=3)
+          glow = glow.filter(ImageFilter.GaussianBlur(10))
+          img = ImageChops.add(img, glow)
+          d = ImageDraw.Draw(img)
+          for (x, y) in [(690, 250), (300, 640), (800, 700)]:
+              d.ellipse((x - 7, y - 7, x + 7, y + 7), fill=(255, 255, 255))
+          out = "AstroNight/Assets.xcassets"
+          os.makedirs(out + "/AppIcon.appiconset", exist_ok=True)
+          img.convert("RGB").save(out + "/AppIcon.appiconset/icon.png")
+          json.dump({"info": {"author": "xcode", "version": 1}}, open(out + "/Contents.json", "w"))
+          json.dump({"images": [{"filename": "icon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}], "info": {"author": "xcode", "version": 1}}, open(out + "/AppIcon.appiconset/Contents.json", "w"))
+          PY
+          .venv/bin/python make_icon.py
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (no code signing)
+        run: |
+          xcodebuild \
+            -project AstroNight.xcodeproj \
+            -scheme AstroNight \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/AstroNight.app Payload/
+          zip -qr AstroNight.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AstroNight-ipa
+          path: AstroNight.ipa
