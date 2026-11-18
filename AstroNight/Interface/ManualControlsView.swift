@@ -22,13 +22,15 @@ struct ControlSlider: View {
 
 struct ManualControlsView: View {
     @ObservedObject var camera: CameraManager
+    @EnvironmentObject private var settings: CaptureSettings
     @State private var tab: PanelTab = .exposure
 
     enum PanelTab: String, CaseIterable {
-        case exposure = "Exposure"
+        case exposure = "Exp"
         case focus = "Focus"
         case balance = "WB"
-        case hardware = "Hardware"
+        case format = "Format"
+        case info = "Info"
     }
 
     var body: some View {
@@ -47,7 +49,8 @@ struct ManualControlsView: View {
                         case .exposure: exposurePanel(caps)
                         case .focus: focusPanel(caps)
                         case .balance: balancePanel(caps)
-                        case .hardware: hardwarePanel(caps)
+                        case .format: formatPanel(caps)
+                        case .info: hardwarePanel(caps)
                         }
                     } else {
                         Text("Waiting for the camera...")
@@ -239,12 +242,100 @@ struct ManualControlsView: View {
             .buttonStyle(AccentButtonStyle())
     }
 
-    // MARK: Hardware
+    // MARK: Format
+
+    private func effectiveSize(_ caps: CameraCapabilities) -> PhotoSize {
+        let fallback = PhotoSize(width: 4032, height: 3024)
+        if caps.photoSizes.count > 1 {
+            if let r = settings.resolution, caps.photoSizes.contains(r) { return r }
+            return caps.photoSizes.last ?? fallback
+        }
+        return caps.activeDimensions ?? caps.photoSizes.last ?? fallback
+    }
+
+    @ViewBuilder
+    private func formatPanel(_ caps: CameraCapabilities) -> some View {
+        let size = effectiveSize(caps)
+
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(CaptureFormat.allCases) { format in
+                let ok = format.isAvailable(in: caps)
+                Button {
+                    settings.format = format
+                } label: {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: settings.format == format ? "largecircle.fill.circle" : "circle")
+                            .foregroundColor(ok ? Theme.blue : Theme.dim)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(format.title)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(ok ? .white : Theme.dim)
+                            Text(ok ? format.detail : format.unavailableReason(in: caps))
+                                .font(.system(size: 11))
+                                .foregroundColor(Theme.dim)
+                                .multilineTextAlignment(.leading)
+                        }
+                        Spacer()
+                        if ok {
+                            Text("~" + SizeEstimator.text(SizeEstimator.estimate(format: format, size: size, quality: settings.quality)))
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(Theme.dim)
+                        }
+                    }
+                }
+                .disabled(!ok)
+            }
+
+            if settings.format.usesProcessed {
+                ControlSlider(
+                    title: "JPEG / HEIF quality",
+                    valueText: "\(Int((settings.quality * 100).rounded()))%",
+                    value: Binding(
+                        get: { settings.quality },
+                        set: { settings.quality = $0 }
+                    ),
+                    range: 0.5...1.0
+                )
+            }
+
+            if caps.photoSizes.count > 1 {
+                HStack {
+                    Text("Resolution").foregroundColor(Theme.dim)
+                    Spacer()
+                    Picker("Resolution", selection: Binding(
+                        get: { effectiveSize(caps) },
+                        set: { settings.resolution = $0 }
+                    )) {
+                        ForEach(caps.photoSizes) { item in
+                            Text(item.label).tag(item)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(Theme.blue)
+                }
+                .font(.system(size: 13, weight: .medium))
+            } else {
+                InfoRow("Resolution", size.label + " (only option)")
+            }
+
+            Toggle("Also save a copy to Photos", isOn: $settings.saveToPhotos)
+                .tint(Theme.blue)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(.white)
+
+            Text("Originals are always kept inside AstroNight (Gallery tab). Sizes shown are approximate.")
+                .font(.footnote)
+                .foregroundColor(Theme.dim)
+        }
+    }
+
+    // MARK: Hardware info
 
     @ViewBuilder
     private func hardwarePanel(_ caps: CameraCapabilities) -> some View {
         InfoRow("Lens", caps.lensName)
         InfoRow("Photo size", caps.formatDescription)
+        InfoRow("Photo size options", caps.photoSizes.isEmpty ? "1" : "\(caps.photoSizes.count)")
         InfoRow("ISO range", "\(Int(caps.minISO.rounded())) to \(Int(caps.maxISO.rounded()))")
         InfoRow("Shutter range", "\(CameraFormat.shutter(caps.minShutter)) to \(CameraFormat.shutter(caps.maxShutter))")
         InfoRow("Exposure comp.", "\(CameraFormat.ev(caps.minBias)) to \(CameraFormat.ev(caps.maxBias))")
@@ -253,8 +344,8 @@ struct ManualControlsView: View {
         InfoRow("Manual white balance", caps.manualWhiteBalance ? "Yes" : "No")
         InfoRow("JPEG capture", caps.jpegAvailable ? "Yes" : "No")
         InfoRow("HEIF capture", caps.heifAvailable ? "Yes" : "No")
-        InfoRow("RAW capture", caps.rawAvailable ? "Reported (\(caps.rawFormatCount) format)" : "Not reported")
-        Text("RAW availability is reported by the camera output for this lens. It is verified again in Phase 3 before any RAW capture is offered.")
+        InfoRow("RAW (Bayer DNG)", caps.rawAvailable ? "Available" : "Not available")
+        Text("These values come from the camera itself. Whether a format truly works is confirmed when you capture with it.")
             .font(.footnote)
             .foregroundColor(Theme.dim)
     }
