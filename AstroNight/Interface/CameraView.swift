@@ -4,11 +4,14 @@ struct CameraView: View {
     @StateObject private var camera = CameraManager()
     @StateObject private var stability = StabilityMonitor()
     @StateObject private var capture = CaptureManager()
+    @StateObject private var night = NightCaptureManager()
     @EnvironmentObject private var permissions: PermissionManager
     @EnvironmentObject private var settings: CaptureSettings
+    @EnvironmentObject private var nightSettings: NightSettings
     @EnvironmentObject private var store: CaptureStore
     @Environment(\.scenePhase) private var scenePhase
     @State private var showControls = false
+    @State private var showNightOptions = false
 
     var body: some View {
         ZStack {
@@ -42,6 +45,11 @@ struct CameraView: View {
         }
         .onChange(of: camera.status) { _ in permissions.refresh() }
         .onChange(of: camera.capabilities) { caps in ensureFormatAvailable(caps) }
+        .sheet(isPresented: $showNightOptions) {
+            NightOptionsView()
+                .environmentObject(nightSettings)
+                .presentationDetents([.medium, .large])
+        }
     }
 
     private func startAll() {
@@ -51,6 +59,7 @@ struct CameraView: View {
     }
 
     private func stopAll() {
+        night.cancel()
         camera.stop()
         stability.stop()
     }
@@ -102,6 +111,9 @@ struct CameraView: View {
                 if let text = capture.message {
                     banner(text, dismiss: { capture.message = nil })
                 }
+                if let text = night.message {
+                    banner(text, dismiss: { night.message = nil })
+                }
                 Spacer()
                 bottomArea
             }
@@ -146,7 +158,7 @@ struct CameraView: View {
     }
 
     private var isReadyToCapture: Bool {
-        camera.status == .running && camera.capabilities != nil && !capture.isCapturing
+        camera.status == .running && camera.capabilities != nil && !capture.isCapturing && !night.isRunning
     }
 
     private var bottomArea: some View {
@@ -167,11 +179,14 @@ struct CameraView: View {
                     }
                     .padding(.horizontal, 12)
                 }
+                .disabled(night.isRunning || capture.isCapturing)
             }
 
             if showControls {
                 ManualControlsView(camera: camera)
             }
+
+            modeRow
 
             captureRow
 
@@ -187,6 +202,39 @@ struct CameraView: View {
         .padding(.bottom, 8)
     }
 
+    // MARK: Mode row (Photo / Night)
+
+    private var modeRow: some View {
+        HStack(spacing: 8) {
+            modeButton("Photo", selected: !nightSettings.nightMode) { nightSettings.nightMode = false }
+            modeButton("Night", selected: nightSettings.nightMode) { nightSettings.nightMode = true }
+            if nightSettings.nightMode {
+                Button {
+                    showNightOptions = true
+                } label: {
+                    Label("\(nightSettings.frameCount) frames", systemImage: "slider.horizontal.3")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(Theme.navy.opacity(0.9)))
+                }
+            }
+        }
+        .disabled(night.isRunning)
+    }
+
+    private func modeButton(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .font(.system(size: 13, weight: .bold))
+            .foregroundColor(selected ? .white : Theme.dim)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(selected ? Theme.violet.opacity(0.85) : Theme.navy.opacity(0.9)))
+    }
+
+    // MARK: Capture row
+
     private var captureRow: some View {
         VStack(spacing: 4) {
             HStack {
@@ -196,19 +244,25 @@ struct CameraView: View {
                 captureButton
                 Spacer()
                 VStack(spacing: 2) {
-                    Text(settings.format.title)
+                    Text(nightSettings.nightMode ? "NIGHT" : settings.format.title)
                         .font(.system(size: 12, weight: .bold))
                         .foregroundColor(.white)
-                    Text("FORMAT")
+                    Text(nightSettings.nightMode ? "x\(nightSettings.frameCount) FRAMES" : "FORMAT")
                         .font(.system(size: 9, weight: .semibold))
                         .tracking(1.5)
                         .foregroundColor(Theme.dim)
                 }
-                .frame(width: 52)
+                .frame(width: 64)
             }
-            .padding(.horizontal, 28)
+            .padding(.horizontal, 24)
 
-            if let text = capture.statusText {
+            if night.isRunning {
+                ProgressView(value: night.progress)
+                    .tint(Theme.blue)
+                    .padding(.horizontal, 60)
+            }
+
+            if let text = night.statusText ?? capture.statusText {
                 Text(text)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(Theme.blue)
@@ -218,26 +272,42 @@ struct CameraView: View {
 
     private var captureButton: some View {
         Button {
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            capture.capture(camera: camera, settings: settings, store: store)
+            if night.isRunning {
+                night.cancel()
+            } else {
+                takePhoto()
+            }
         } label: {
             ZStack {
                 Circle().stroke(Color.white, lineWidth: 4).frame(width: 72, height: 72)
-                if capture.isCapturing {
+                if night.isRunning {
+                    RoundedRectangle(cornerRadius: 6).fill(Color.red).frame(width: 28, height: 28)
+                } else if capture.isCapturing {
                     ProgressView().tint(.white)
                 } else {
-                    Circle().fill(Color.white).frame(width: 58, height: 58)
+                    Circle()
+                        .fill(nightSettings.nightMode ? Theme.violet : Color.white)
+                        .frame(width: 58, height: 58)
                 }
             }
         }
-        .disabled(!isReadyToCapture)
-        .opacity(isReadyToCapture ? 1 : 0.4)
-        .accessibilityLabel("Take photo")
+        .disabled(!night.isRunning && !isReadyToCapture)
+        .opacity((night.isRunning || isReadyToCapture) ? 1 : 0.4)
+        .accessibilityLabel(night.isRunning ? "Cancel night capture" : "Take photo")
+    }
+
+    private func takePhoto() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        if nightSettings.nightMode {
+            night.start(camera: camera, night: nightSettings, settings: settings, store: store)
+        } else {
+            capture.capture(camera: camera, settings: settings, store: store)
+        }
     }
 
     @ViewBuilder
     private var lastThumbnail: some View {
-        if let record = capture.lastRecord ?? store.records.first, let file = record.previewFile {
+        if let record = store.records.first, let file = record.previewFile {
             AsyncThumbnail(url: store.url(for: file, in: record), maxPixel: 160)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.6), lineWidth: 1))
