@@ -3,9 +3,12 @@ import SwiftUI
 struct CameraView: View {
     @StateObject private var camera = CameraManager()
     @StateObject private var stability = StabilityMonitor()
+    @StateObject private var capture = CaptureManager()
     @EnvironmentObject private var permissions: PermissionManager
+    @EnvironmentObject private var settings: CaptureSettings
+    @EnvironmentObject private var store: CaptureStore
     @Environment(\.scenePhase) private var scenePhase
-    @State private var showControls = true
+    @State private var showControls = false
 
     var body: some View {
         ZStack {
@@ -38,6 +41,7 @@ struct CameraView: View {
             if state == .granted { startAll() }
         }
         .onChange(of: camera.status) { _ in permissions.refresh() }
+        .onChange(of: camera.capabilities) { caps in ensureFormatAvailable(caps) }
     }
 
     private func startAll() {
@@ -49,6 +53,16 @@ struct CameraView: View {
     private func stopAll() {
         camera.stop()
         stability.stop()
+    }
+
+    /// If the chosen format is not offered by this lens, switch visibly and tell the user.
+    private func ensureFormatAvailable(_ caps: CameraCapabilities?) {
+        guard let caps = caps, !settings.format.isAvailable(in: caps) else { return }
+        let old = settings.format
+        let options: [CaptureFormat] = [.jpeg, .heif]
+        guard let replacement = options.first(where: { $0.isAvailable(in: caps) }) else { return }
+        settings.format = replacement
+        camera.message = "\(old.title) is not available on the \(caps.lensName) lens, so the format was changed to \(replacement.title)."
     }
 
     // MARK: Content
@@ -84,6 +98,9 @@ struct CameraView: View {
                 }
                 if let text = camera.message {
                     banner(text, dismiss: { camera.message = nil })
+                }
+                if let text = capture.message {
+                    banner(text, dismiss: { capture.message = nil })
                 }
                 Spacer()
                 bottomArea
@@ -128,6 +145,10 @@ struct CameraView: View {
         return "\(exposure) · \(focus)"
     }
 
+    private var isReadyToCapture: Bool {
+        camera.status == .running && camera.capabilities != nil && !capture.isCapturing
+    }
+
     private var bottomArea: some View {
         VStack(spacing: 8) {
             if camera.lenses.count > 1 {
@@ -148,6 +169,12 @@ struct CameraView: View {
                 }
             }
 
+            if showControls {
+                ManualControlsView(camera: camera)
+            }
+
+            captureRow
+
             Button(showControls ? "Hide controls" : "Show controls") {
                 showControls.toggle()
             }
@@ -156,12 +183,69 @@ struct CameraView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
             .background(Capsule().fill(Theme.navy.opacity(0.9)))
-
-            if showControls {
-                ManualControlsView(camera: camera)
-            }
         }
         .padding(.bottom, 8)
+    }
+
+    private var captureRow: some View {
+        VStack(spacing: 4) {
+            HStack {
+                lastThumbnail
+                    .frame(width: 52, height: 52)
+                Spacer()
+                captureButton
+                Spacer()
+                VStack(spacing: 2) {
+                    Text(settings.format.title)
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundColor(.white)
+                    Text("FORMAT")
+                        .font(.system(size: 9, weight: .semibold))
+                        .tracking(1.5)
+                        .foregroundColor(Theme.dim)
+                }
+                .frame(width: 52)
+            }
+            .padding(.horizontal, 28)
+
+            if let text = capture.statusText {
+                Text(text)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(Theme.blue)
+            }
+        }
+    }
+
+    private var captureButton: some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            capture.capture(camera: camera, settings: settings, store: store)
+        } label: {
+            ZStack {
+                Circle().stroke(Color.white, lineWidth: 4).frame(width: 72, height: 72)
+                if capture.isCapturing {
+                    ProgressView().tint(.white)
+                } else {
+                    Circle().fill(Color.white).frame(width: 58, height: 58)
+                }
+            }
+        }
+        .disabled(!isReadyToCapture)
+        .opacity(isReadyToCapture ? 1 : 0.4)
+        .accessibilityLabel("Take photo")
+    }
+
+    @ViewBuilder
+    private var lastThumbnail: some View {
+        if let record = capture.lastRecord ?? store.records.first, let file = record.previewFile {
+            AsyncThumbnail(url: store.url(for: file, in: record), maxPixel: 160)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.6), lineWidth: 1))
+        } else {
+            RoundedRectangle(cornerRadius: 10)
+                .fill(Theme.navy.opacity(0.7))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.blue.opacity(0.25), lineWidth: 1))
+        }
     }
 
     // MARK: Pieces
