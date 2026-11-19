@@ -61,6 +61,9 @@ struct CameraView: View {
             .environmentObject(astro)
             .presentationDetents([.large])
         }
+        .sheet(item: $astroCapture.starCheck) { check in
+            StarCheckView(check: check)
+        }
     }
 
     private func startAll() {
