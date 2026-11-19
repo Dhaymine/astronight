@@ -8,8 +8,10 @@ struct AstroView: View {
 
     private var diskText: String {
         let frames = Double(astro.frameCount)
+        let half = astro.halfSize || (astro.mode.aligns && astro.frameCount > 50)
+        let divisor = half ? 4.0 : 1.0
         let jpegs = frames * 4_500_000
-        let warped = astro.mode.aligns ? frames * 4032.0 * 3024.0 * 4.0 : 0
+        let warped = astro.mode.aligns ? frames * 48_000_000.0 / divisor : 0
         return "About \(SizeEstimator.text(jpegs + warped)) of free space is used temporarily while processing (12 MP estimate). It is released afterwards."
     }
 
@@ -18,6 +20,7 @@ struct AstroView: View {
             modeCard
             framesCard
             stackingCard
+            if astro.mode.aligns { detectionCard }
             if astro.mode == .landscape { horizonCard }
             honestyCard
             Button(buttonTitle) { action() }
@@ -64,9 +67,21 @@ struct AstroView: View {
                 }
             }
             .pickerStyle(.segmented)
-            Text("Capture takes about \(Int(Double(astro.frameCount) * 1.6)) seconds or more. \(diskText)")
+            Text("Capture takes about \(Int(Double(astro.frameCount) * 1.6)) seconds or more. More frames reveal fainter stars and cut noise. \(diskText)")
                 .font(.footnote)
                 .foregroundColor(Theme.dim)
+
+            if astro.mode.aligns {
+                Toggle("Half-size output (faster, less storage)", isOn: $astro.halfSize)
+                    .tint(Theme.blue)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(.white)
+                Text(astro.frameCount > 50
+                     ? "With more than 50 frames the result is always half size to keep processing safe."
+                     : "Half size gives a 3 MP result. Full size gives the sensor's 12 MP.")
+                    .font(.footnote)
+                    .foregroundColor(Theme.dim)
+            }
         }
         .card()
     }
@@ -103,6 +118,13 @@ struct AstroView: View {
                 Text("Removes aircraft, satellites and hot pixels from the average. Needs at least 5 frames. Off means a plain average.")
                     .font(.footnote)
                     .foregroundColor(Theme.dim)
+
+                ControlSlider(
+                    title: "Sky glow removal",
+                    valueText: "\(Int((astro.gradient * 100).rounded()))%",
+                    value: $astro.gradient,
+                    range: 0...1
+                )
             }
 
             ControlSlider(
@@ -117,6 +139,22 @@ struct AstroView: View {
                 value: $astro.noiseReduction,
                 range: 0...1
             )
+        }
+        .card()
+    }
+
+    private var detectionCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel("STAR DETECTION")
+            ControlSlider(
+                title: "Sensitivity",
+                valueText: "\(Int((astro.sensitivity * 100).rounded()))%",
+                value: $astro.sensitivity,
+                range: 0...1
+            )
+            Text("Higher finds fainter stars but also more noise. Use Star check to tune it: you want circles on real stars only. With fewer than 4 stars the frames are aligned on image details instead.")
+                .font(.footnote)
+                .foregroundColor(Theme.dim)
         }
         .card()
     }
@@ -140,10 +178,10 @@ struct AstroView: View {
     private var honestyCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel("WHAT TO EXPECT")
-            Text("Put the phone on a tripod or a firm surface. Frames are aligned by the stars, so the sky can move between shots, but handheld shake inside a single frame cannot be fixed. Use Star check first: you need roughly 15 or more stars for a reliable alignment.")
+            Text("Put the phone on a tripod or a firm surface. Frames are aligned by the stars, so the sky can move between shots, but handheld shake inside a single frame cannot be fixed. Use Star check first.")
                 .font(.footnote)
                 .foregroundColor(.white.opacity(0.9))
-            Text("Phone limits: the shutter is short (often 1 s), frames are JPEG, and the lens is small. Stacking reduces noise and reveals fainter stars, but it does not turn a phone into a telescope. Deep Sky means many aligned frames, nothing more. This is not true astronomical tracking.")
+            Text("Phone limits: the shutter is short, frames are 8-bit JPEG, and the lens is small. Stacking reduces noise and reveals fainter stars, but it does not turn a phone into a telescope. Deep Sky means many aligned frames, nothing more. This is not true astronomical tracking.")
                 .font(.footnote)
                 .foregroundColor(Theme.dim)
         }
