@@ -195,9 +195,13 @@ enum StarDetector {
         guard peak > 0.5 else { return nil }
 
         // A single hot pixel has dark neighbors. A star spreads into them.
-        let around = Double(s[i - 1]) + Double(s[i + 1]) + Double(s[i - w]) + Double(s[i + w])
-        let neighbors = around / 64.0 - background
-        if neighbors < 0.45 * peak { return nil }
+        // This test must use the raw pixels: the smoothed copy spreads a hot pixel into its
+        // neighbors and would let it through.
+        let rawPeak = Double(p[i]) - background
+        if rawPeak > 0 {
+            let around = Double(p[i - 1]) + Double(p[i + 1]) + Double(p[i - w]) + Double(p[i + w])
+            if around / 4.0 - background < 0.3 * rawPeak { return nil }
+        }
 
         let r = 2
         var flux = 0.0

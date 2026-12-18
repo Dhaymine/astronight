@@ -56,11 +56,15 @@ enum StarMatcher {
             if let b = best { return b }
         }
 
-        // Very few stars: accept a pure shift supported by at least 3 stars.
+        // Very few stars: accept a pure shift supported by at least half of the stars (3 at least).
+        // With many stars, three coincidences are easy to find by chance, so this is not used then.
+        let fewest = min(reference.count, frame.count)
+        guard fewest <= 12 else { return nil }
+        let sparseNeeded = max(3, (fewest + 1) / 2)
         let sparse = translationCandidates(reference: reference, frame: frame, maxShift: maxShift, minScore: 3)
         for start in sparse {
             let found = nearestPairs(start, frame: frame, reference: reference, tolerance: 3.0)
-            if found.count < 3 { continue }
+            if found.count < sparseNeeded { continue }
             var sx = 0.0
             var sy = 0.0
             for p in found {
@@ -69,7 +73,7 @@ enum StarMatcher {
             }
             let t = SkyTransform(a: 1, b: 0, tx: sx / Double(found.count), ty: sy / Double(found.count))
             let again = nearestPairs(t, frame: frame, reference: reference, tolerance: 2.0)
-            if again.count >= 3 {
+            if again.count >= sparseNeeded {
                 let m = SkyMatch(transform: t, inliers: again.count, rms: rms(t, again))
                 if m.rms <= 1.6 { return m }
             }
