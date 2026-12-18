@@ -6,7 +6,7 @@ struct ShiftLevel {
     let data: [Int16]
 }
 
-struct ShiftEstimate {
+struct SkyShiftEstimate {
     let tx: Double
     let ty: Double
     /// 0 means no clear match, closer to 1 means a clear match.
@@ -28,7 +28,7 @@ enum ImageShift {
 
     /// A frame point (x, y) corresponds to the reference point (x + tx, y + ty).
     static func estimate(reference: [ShiftLevel], frame: [ShiftLevel],
-                         searchFraction: Double = 0.12) -> ShiftEstimate? {
+                         searchFraction: Double = 0.12) -> SkyShiftEstimate? {
         guard reference.count == frame.count,
               let coarseRef = reference.first, let coarseFrame = frame.first,
               coarseRef.width == coarseFrame.width, coarseRef.height == coarseFrame.height,
@@ -90,7 +90,7 @@ enum ImageShift {
         let syp = sad(reference[last], frame[last], dx: cx, dy: cy + 1, step: step)
         let fx = Double(cx) + parabola(sxm, s0, sxp)
         let fy = Double(cy) + parabola(sym, s0, syp)
-        return ShiftEstimate(tx: fx, ty: fy, confidence: confidence)
+        return SkyShiftEstimate(tx: fx, ty: fy, confidence: confidence)
     }
 
     // MARK: Helpers
