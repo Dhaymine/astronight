@@ -63,6 +63,19 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
+      - name: Run unit tests (simulator)
+        # Not blocking yet: remove continue-on-error once the suite is green on your machine.
+        continue-on-error: true
+        run: |
+          DEVICE=$(xcrun simctl list devices available | grep -m1 "iPhone" | sed -E 's/^ *(.*) \([0-9A-F-]{36}\).*/\1/')
+          echo "Testing on: $DEVICE"
+          xcodebuild test \
+            -project AstroNight.xcodeproj \
+            -scheme AstroNight \
+            -destination "platform=iOS Simulator,name=$DEVICE" \
+            -derivedDataPath build-tests \
+            CODE_SIGNING_ALLOWED=NO
+
       - name: Build (no code signing)
         run: |
           xcodebuild \
