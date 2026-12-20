@@ -13,10 +13,19 @@ enum StabilityLevel {
         }
     }
 
+    var shortLabel: String {
+        switch self {
+        case .unknown: return "No data"
+        case .steady: return "Steady"
+        case .slight: return "Slight"
+        case .moving: return "Moving"
+        }
+    }
+
     var color: Color {
         switch self {
         case .unknown: return Theme.dim
-        case .steady: return Color(red: 0.35, green: 0.85, blue: 0.6)
+        case .steady: return Theme.success
         case .slight: return Color(red: 0.95, green: 0.8, blue: 0.35)
         case .moving: return Color(red: 1.0, green: 0.45, blue: 0.5)
         }

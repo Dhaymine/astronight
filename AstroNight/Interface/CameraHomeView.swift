@@ -4,7 +4,10 @@ struct CameraHomeView: View {
     var body: some View {
         ScreenContainer(title: "Camera", subtitle: "Capture the Night. Reveal the Universe.") {
             VStack(alignment: .leading, spacing: 10) {
-                GradientText(text: "ASTRONIGHT", size: 30, tracking: 6)
+                Text("ASTRONIGHT")
+                    .font(.system(size: 30, weight: .heavy))
+                    .tracking(6)
+                    .foregroundColor(.white)
                 PhasePill(phase: 1)
                 Text("Foundation build")
                     .font(.headline)

@@ -51,6 +51,13 @@ enum ExposureController {
         }
     }
 
+    /// The color temperature the camera is using right now, in Kelvin, from its current gains.
+    /// The gains are clamped first: converting out-of-range gains raises an exception Swift cannot catch.
+    static func currentTemperature(of device: AVCaptureDevice) -> Float {
+        let gains = clampGains(device.deviceWhiteBalanceGains, max: device.maxWhiteBalanceGain)
+        return device.temperatureAndTintValues(for: gains).temperature
+    }
+
     private static func clampGains(_ g: AVCaptureDevice.WhiteBalanceGains,
                                    max maxGain: Float) -> AVCaptureDevice.WhiteBalanceGains {
         var out = g

@@ -42,7 +42,7 @@ struct PermissionsSection: View {
                 state: permissions.camera,
                 request: { permissions.requestCamera() }
             )
-            Divider().background(Theme.blue.opacity(0.2))
+            Divider().background(Theme.line)
             PermissionRow(
                 title: "Photo library (add only)",
                 reason: "Needed to save finished photos to your library. This permission does not let AstroNight read your other photos.",

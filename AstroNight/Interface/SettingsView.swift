@@ -28,8 +28,8 @@ struct SettingsView: View {
     }
 
     private func statusColor(for phase: Int) -> Color {
-        if phase < currentPhase { return Color(red: 0.35, green: 0.85, blue: 0.6) }
-        if phase == currentPhase { return Theme.violet }
+        if phase < currentPhase { return Theme.success }
+        if phase == currentPhase { return Theme.blueText }
         return Theme.dim
     }
 
@@ -91,7 +91,7 @@ struct SettingsView: View {
                     HStack {
                         Text("\(item.0)")
                             .font(.system(size: 13, weight: .bold))
-                            .foregroundColor(Theme.blue)
+                            .foregroundColor(Theme.blueText)
                             .frame(width: 22, alignment: .leading)
                         Text(item.1).foregroundColor(.white)
                         Spacer()

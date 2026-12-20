@@ -63,8 +63,7 @@ struct ManualControlsView: View {
             .frame(maxHeight: 190)
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.navy.opacity(0.93)))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.blue.opacity(0.2), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: Metrics.cornerRadius).fill(Theme.surface))
         .padding(.horizontal, 10)
     }
 
@@ -265,7 +264,7 @@ struct ManualControlsView: View {
                 } label: {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: settings.format == format ? "largecircle.fill.circle" : "circle")
-                            .foregroundColor(ok ? Theme.blue : Theme.dim)
+                            .foregroundColor(ok ? Theme.blueText : Theme.dim)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(format.title)
                                 .font(.system(size: 14, weight: .semibold))
@@ -333,7 +332,9 @@ struct ManualControlsView: View {
 
     @ViewBuilder
     private func hardwarePanel(_ caps: CameraCapabilities) -> some View {
-        InfoRow("Lens", caps.lensName)
+        InfoRow("Lens", camera.activeLens.map { "\($0.label) \($0.name)" } ?? caps.lensName)
+        InfoRow("Camera device", caps.deviceName)
+        InfoRow("Aperture", caps.aperture > 0 ? String(format: "f/%.1f (fixed)", caps.aperture) : "-")
         InfoRow("Photo size", caps.formatDescription)
         InfoRow("Photo size options", caps.photoSizes.isEmpty ? "1" : "\(caps.photoSizes.count)")
         InfoRow("ISO range", "\(Int(caps.minISO.rounded())) to \(Int(caps.maxISO.rounded()))")
@@ -348,5 +349,17 @@ struct ManualControlsView: View {
         Text("These values come from the camera itself. Whether a format truly works is confirmed when you capture with it.")
             .font(.footnote)
             .foregroundColor(Theme.dim)
+
+        if !camera.lensLog.isEmpty {
+            Text("LENS LOG")
+                .font(.system(size: 10, weight: .bold))
+                .tracking(1.5)
+                .foregroundColor(Theme.dim)
+            ForEach(Array(camera.lensLog.suffix(6).enumerated()), id: \.offset) { item in
+                Text(item.element)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(Theme.dim)
+            }
+        }
     }
 }

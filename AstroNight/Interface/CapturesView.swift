@@ -10,7 +10,7 @@ struct AsyncThumbnail: View {
 
     var body: some View {
         ZStack {
-            Theme.navy
+            Theme.surface
             if let image = image {
                 Image(uiImage: image)
                     .resizable()
@@ -127,7 +127,6 @@ struct CaptureDetailView: View {
     var body: some View {
         ZStack {
             Theme.black.ignoresSafeArea()
-            StarBackground().ignoresSafeArea()
             if let record = record {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 16) {
@@ -193,6 +192,7 @@ struct CaptureDetailView: View {
             InfoRow("Native format", record.format.title)
             InfoRow("Resolution", "\(record.width) x \(record.height)")
             InfoRow("Lens", record.lens)
+            if let detail = record.lensDetail { InfoRow("Lens (from photo)", detail) }
             if let iso = record.iso { InfoRow("ISO", "\(Int(iso.rounded()))") }
             if let shutter = record.shutter { InfoRow("Shutter", CameraFormat.shutter(shutter)) }
             InfoRow("Saved to Photos", record.savedToPhotos ? "Yes" : "No")

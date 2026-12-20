@@ -63,6 +63,6 @@ struct StarCheckView: View {
                 }
             )
             .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.blue.opacity(0.25), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line, lineWidth: 1))
     }
 }

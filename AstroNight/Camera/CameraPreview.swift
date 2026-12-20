@@ -19,7 +19,8 @@ struct CameraPreview: UIViewRepresentable {
         let view = PreviewUIView()
         view.backgroundColor = .black
         view.previewLayer.session = session
-        view.previewLayer.videoGravity = .resizeAspectFill
+        // Show the whole frame: what you see is what the photo contains.
+        view.previewLayer.videoGravity = .resizeAspect
         return view
     }
 

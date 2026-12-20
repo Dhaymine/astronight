@@ -38,7 +38,7 @@ struct AstroView: View {
                 } label: {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: astro.mode == mode ? "largecircle.fill.circle" : "circle")
-                            .foregroundColor(Theme.blue)
+                            .foregroundColor(Theme.violet)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(mode.title)
                                 .font(.system(size: 14, weight: .semibold))
@@ -73,7 +73,7 @@ struct AstroView: View {
 
             if astro.mode.aligns {
                 Toggle("Half-size output (faster, less storage)", isOn: $astro.halfSize)
-                    .tint(Theme.blue)
+                    .tint(Theme.violet)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(.white)
                 Text(astro.frameCount > 50
@@ -91,7 +91,7 @@ struct AstroView: View {
             SectionLabel("EXPOSURE AND LOOK")
 
             Toggle("Astro exposure (auto mode)", isOn: $astro.autoExposure)
-                .tint(Theme.blue)
+                .tint(Theme.violet)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(.white)
             Text("Uses the longest shutter this lens allows (up to 4 s) and focus near infinity. If you use Manual exposure or Manual focus, your own values are kept.")
@@ -112,7 +112,7 @@ struct AstroView: View {
 
             if astro.mode.aligns {
                 Toggle("Reject outliers (sigma clipping)", isOn: $astro.sigmaClip)
-                    .tint(Theme.blue)
+                    .tint(Theme.violet)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(.white)
                 Text("Removes aircraft, satellites and hot pixels from the average. Needs at least 5 frames. Off means a plain average.")

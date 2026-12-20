@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Common screen frame: black background, stars, scrolling content and a title.
+/// Common screen frame: black background, scrolling content and a title.
 struct ScreenContainer<Content: View>: View {
     let title: String
     let subtitle: String
@@ -15,7 +15,6 @@ struct ScreenContainer<Content: View>: View {
     var body: some View {
         ZStack {
             Theme.black.ignoresSafeArea()
-            StarBackground().ignoresSafeArea()
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -44,8 +43,7 @@ struct CardModifier: ViewModifier {
         content
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 16).fill(Theme.navy.opacity(0.85)))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.blue.opacity(0.18), lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: Metrics.cornerRadius).fill(Theme.surface))
     }
 }
 
@@ -83,35 +81,33 @@ struct InfoRow: View {
     }
 }
 
-struct GradientText: View {
-    let text: String
-    let size: CGFloat
-    let tracking: CGFloat
-
-    var body: some View {
-        Text(text)
-            .font(.system(size: size, weight: .heavy))
-            .tracking(tracking)
-            .foregroundColor(.clear)
-            .overlay(
-                Theme.accent.mask(
-                    Text(text)
-                        .font(.system(size: size, weight: .heavy))
-                        .tracking(tracking)
-                )
-            )
-    }
-}
-
+/// Primary action: solid blue fill.
 struct AccentButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 14, weight: .semibold))
             .foregroundColor(.white)
             .padding(.horizontal, 18)
-            .padding(.vertical, 9)
-            .background(Capsule().fill(Theme.accent))
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .frame(minHeight: Metrics.touch)
+            .background(Capsule().fill(Theme.blue))
+            .brightness(configuration.isPressed ? -0.12 : 0)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+/// Secondary action: subtle outline, no fill.
+struct OutlineButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundColor(.white)
+            .padding(.horizontal, 18)
+            .frame(minHeight: Metrics.touch)
+            .background(Capsule().stroke(Theme.line, lineWidth: 1.5))
+            .brightness(configuration.isPressed ? -0.15 : 0)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
@@ -125,7 +121,7 @@ struct PhasePill: View {
             .foregroundColor(.white)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .background(Capsule().fill(Theme.accent))
+            .background(Capsule().fill(Theme.blue))
     }
 }
 
@@ -152,7 +148,7 @@ struct PhaseView: View {
                 SectionLabel("PLANNED FOR THIS SECTION")
                 ForEach(features, id: \.self) { feature in
                     HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: "circle.dotted").foregroundColor(Theme.blue)
+                        Image(systemName: "circle.dotted").foregroundColor(Theme.blueText)
                         Text(feature)
                             .font(.subheadline)
                             .foregroundColor(.white.opacity(0.9))
@@ -161,5 +157,15 @@ struct PhaseView: View {
             }
             .card()
         }
+    }
+}
+
+/// Press feedback for the shutter: the button shrinks slightly and darkens while pressed.
+struct ShutterButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.92 : 1)
+            .brightness(configuration.isPressed ? -0.12 : 0)
+            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
     }
 }

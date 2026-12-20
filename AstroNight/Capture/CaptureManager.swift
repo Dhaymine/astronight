@@ -170,10 +170,17 @@ final class CaptureManager: ObservableObject {
             if width == 0 { width = (meta[kCGImagePropertyPixelWidth as String] as? NSNumber)?.intValue ?? 0 }
             if height == 0 { height = (meta[kCGImagePropertyPixelHeight as String] as? NSNumber)?.intValue ?? 0 }
 
+            // What the camera itself wrote into the photo: proof of which lens took it.
+            var detailParts: [String] = []
+            if let model = exif?[kCGImagePropertyExifLensModel as String] as? String { detailParts.append(model) }
+            if let focal = (exif?[kCGImagePropertyExifFocalLenIn35mmFilm as String] as? NSNumber)?.doubleValue {
+                detailParts.append(String(format: "%.0f mm equiv.", focal))
+            }
             let draft = CaptureDraft(
                 format: p.format, rawData: p.rawData, processedData: p.processedData,
                 processedKind: p.format.processedKind,
-                width: width, height: height, lens: p.lens, iso: iso, shutter: shutter
+                width: width, height: height, lens: p.lens, iso: iso, shutter: shutter,
+                lensDetail: detailParts.isEmpty ? nil : detailParts.joined(separator: " · ")
             )
 
             var warning: String?

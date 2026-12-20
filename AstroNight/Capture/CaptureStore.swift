@@ -33,6 +33,8 @@ struct CaptureRecord: Codable, Identifiable, Hashable {
     let iso: Double?
     let shutter: Double?
     var savedToPhotos: Bool
+    /// Lens model and focal length written by the camera into the photo (EXIF). Older captures have none.
+    var lensDetail: String? = nil
 
     var totalBytes: Int64 { files.reduce(0) { $0 + $1.bytes } }
     var rawFile: CaptureFile? { files.first { $0.kind == .raw } }
@@ -51,6 +53,7 @@ struct CaptureDraft {
     let lens: String
     let iso: Double?
     let shutter: Double?
+    var lensDetail: String? = nil
 }
 
 /// Originals live in Documents/Captures/<id>/ and are never modified after saving.
@@ -129,7 +132,8 @@ final class CaptureStore: ObservableObject {
         let record = CaptureRecord(
             id: id, date: date, format: draft.format, files: files,
             width: draft.width, height: draft.height, lens: draft.lens,
-            iso: draft.iso, shutter: draft.shutter, savedToPhotos: false
+            iso: draft.iso, shutter: draft.shutter, savedToPhotos: false,
+            lensDetail: draft.lensDetail
         )
         let json = try CaptureStore.encoder().encode(record)
         try json.write(to: dir.appendingPathComponent("capture.json"), options: .atomic)
